@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Эллиптическая траектория · Вариант 7</title>
+<style>
+  :root { color-scheme: light; --ink:#13253c; --muted:#4d627b; --line:#dce5ee; --blue:#235ead; --teal:#007c73; --orange:#b64d22; --purple:#7146a0; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:#eef4f8; font:16px/1.45 system-ui,sans-serif; }
+  main { width:min(1440px,100%); margin:auto; padding:24px clamp(14px,3vw,42px); }
+  h1 { font-size:clamp(26px,4vw,47px); line-height:1.04; letter-spacing:-.04em; margin:4px 0 12px; }
+  h2 { font-size:19px; margin:0 0 8px; }
+  .context { color:var(--teal); font-weight:700; font-size:14px; }
+  .formula { color:var(--muted); margin:0 0 18px; font-variant-numeric:tabular-nums; }
+  .controls, figure { background:#fff; border:1px solid var(--line); border-radius:14px; }
+  .controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 26px; padding:16px 18px; margin-bottom:14px; }
+  .controls label { font-weight:650; }
+  .controls output { color:var(--blue); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; margin:8px 0; accent-color:var(--blue); cursor:pointer; }
+  .buttons, .checks { display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+  .checks { align-content:start; }
+  .checks label { padding:6px 6px 6px 0; }
+  input[type=checkbox] { accent-color:var(--teal); }
+  button { font:inherit; font-size:14px; border:1px solid #bfccdb; color:var(--ink); border-radius:8px; padding:6px 11px; background:#fff; cursor:pointer; }
+  button[aria-pressed=true] { border-color:var(--blue); background:#e9f2fe; color:#164985; }
+  :focus-visible { outline:3px solid #ce7844; outline-offset:3px; }
+  .metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin:0 0 14px; gap:10px; }
+  .metrics div { padding:10px 12px; border-radius:10px; background:#fff; border:1px solid var(--line); }
+  dt { color:var(--muted); font-size:13px; }
+  dd { margin:2px 0 0; font-size:clamp(15px,2vw,24px); font-weight:750; font-variant-numeric:tabular-nums; }
+  #status { font-size:clamp(13px,1.55vw,19px); }
+  .ok { color:var(--teal); } .problem { color:#a6401b; }
+  .plots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:stretch; }
+  figure { margin:0; padding:15px; }
+  canvas { width:100%; height:auto; display:block; }
+  figcaption { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; color:var(--muted); min-height:38px; }
+  figcaption span::before { content:""; display:inline-block; width:12px; height:3px; margin:0 5px 3px 0; background:var(--legend); }
+  [hidden] { display:none !important; }
+  .foot { color:var(--muted); font-size:13px; margin:12px 0 0; }
+  @media(max-width:800px) {
+    .plots,.controls { grid-template-columns:1fr; }
+    .metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @media(prefers-reduced-motion:no-preference) { button { transition:background .12s; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="context">Алгебра и алгоритмы · Вариант 7</div>
+  <h1>Эллиптическая траектория</h1>
+  <p class="formula">Исходный эллипс (x − 2)²/9 + (y − 1)²/4 = 1 · Центр (2, 1) · Большая полуось a = 3</p>
+  <section class="controls" aria-label="Параметры траектории">
+    <div>
+      <label for="e">Эксцентриситет e = <output id="eValue" for="e"></output></label>
+      <input id="e" type="range" min="0" max="0.999" step="0.001" value="0.745">
+      <div class="buttons" aria-label="Значения эксцентриситета">
+        <button data-e="0.1">0,1</button>
+        <button data-e="0.5">0,5</button>
+        <button data-e="original">Исходный</button>
+        <button data-e="limit">Порог</button>
+        <button data-e="0.9">0,9</button>
+      </div>
+    </div>
+    <div class="checks">
+      <label><input id="family" type="checkbox"> Показать семейство</label>
+      <label><input id="obstacle" type="checkbox"> Показать препятствие</label>
+    </div>
+  </section>
+  <dl class="metrics">
+    <div><dt>Малая полуось b</dt><dd id="minor"></dd></div>
+    <div><dt>Длина четверти</dt><dd id="quarter"></dd></div>
+    <div><dt>Длина обхода</dt><dd id="perimeter"></dd></div>
+    <div><dt>Радиус в вершине</dt><dd id="turn"></dd></div>
+    <div><dt>Допуск по отступу b ≥ 1,5</dt><dd id="status"></dd></div>
+  </dl>
+  <div class="plots">
+    <figure>
+      <h2>Траектория на плоскости</h2>
+      <canvas id="geometry" width="640" height="420" role="img"></canvas>
+      <figcaption>
+        <span style="--legend:var(--blue)">Выбранный эллипс</span>
+        <span style="--legend:var(--orange)">Измеряемая четверть</span>
+        <span style="--legend:var(--teal)">Фокусы</span>
+        <span id="axisLegend" style="--legend:var(--purple)">Пересечения с осями</span>
+        <span id="familyLegend" style="--legend:var(--purple)" hidden>Пунктиром 0,1 · 0,5 · 0,9</span>
+        <span id="obstacleLegend" style="--legend:var(--teal)" hidden>Окружности r = 1 и r = 1,5</span>
+      </figcaption>
+    </figure>
+    <figure>
+      <h2>Длина четверти эллипса</h2>
+      <canvas id="length" width="640" height="420" role="img"></canvas>
+      <figcaption>
+        <span style="--legend:var(--blue)">Длина при a = 3</span>
+        <span style="--legend:var(--orange)">Выбранное e</span>
+        <span style="--legend:#b5c8dc">Область с b &lt; 1,5</span>
+      </figcaption>
+    </figure>
+  </div>
+  <p class="foot">Длина по 4096 хордам. Препятствие и робот моделируются кругами радиусов 1 и 0,3 с запасом 0,2</p>
+</main>
+<script>
+"use strict";
+
+const a = 3;
+const cx = 2;
+const cy = 1;
+const requiredClearance = 1.5;
+const originalE = Math.sqrt(5) / 3;
+const limitE = Math.sqrt(1 - (requiredClearance / a) ** 2);
+const fullAngle = 2 * Math.PI;
+const quarterAngle = Math.PI / 2;
+const palette = {
+  ink:"#13253c", muted:"#4d627b", grid:"#dce5ee", blue:"#235ead",
+  teal:"#007c73", orange:"#b64d22", purple:"#7146a0"
+};
+const element = id => document.getElementById(id);
+let selectedE = originalE;
+const slider = element("e");
+const buttons = document.querySelectorAll("button[data-e]");
+const format = (number, digits = 4) => number.toFixed(digits).replace(".", ",");
+
+function minorAxis(e) {
+  return a * Math.sqrt(1 - e * e);
+}
+
+function ellipsePoint(t, b) {
+  return [cx + a * Math.cos(t), cy + b * Math.sin(t)];
+}
+
+function quarterLength(b, steps = 4096) {
+  let [lastX, lastY] = ellipsePoint(0, b);
+  let length = 0;
+  for (let i = 1; i <= steps; i++) {
+    const [x, y] = ellipsePoint(i * quarterAngle / steps, b);
+    length += Math.hypot(x - lastX, y - lastY);
+    lastX = x;
+    lastY = y;
+  }
+  return length;
+}
+
+function frame(id) {
+  const canvas = element(id);
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineJoin = "round";
+  ctx.textBaseline = "middle";
+  return ctx;
+}
+
+function stroke(ctx, points, color, width = 1, dash = []) {
+  ctx.beginPath();
+  ctx.setLineDash(dash);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function circle(ctx, x, y, radius, color, fill = "#fff", dash = []) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, fullAngle);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.setLineDash(dash);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function label(ctx, text, x, y, color = palette.muted, align = "left", bold = false) {
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.font = (bold ? "bold " : "") + "16px Arial, sans-serif";
+  ctx.fillText(text, x, y);
+}
+
+function drawGeometry(b, e) {
+  const ctx = frame("geometry");
+  const X = x => 215 + 50 * x;
+  const Y = y => 232 - 50 * y;
+  const screen = ([x,y]) => [X(x), Y(y)];
+  const family = element("family").checked;
+  const obstacle = element("obstacle").checked;
+  const original = e === originalE;
+  const [left, right, top, bottom] = [X(-3), X(7), Y(4.2), Y(-3)];
+  if (obstacle) {
+    circle(ctx, X(cx), Y(cy), 50 * requiredClearance, palette.teal, "#e5f4f1", [6,4]);
+    circle(ctx, X(cx), Y(cy), 50, palette.muted, "#cad8e6");
+  }
+  for (let x = -3; x <= 7; x++) {
+    stroke(ctx, [[X(x), top],[X(x), bottom]], x === 0 ? palette.muted : palette.grid);
+    if (x !== 0) label(ctx, String(x), X(x), Y(0) + 15, palette.muted, "center");
+  }
+  for (let y = -3; y <= 4; y++) {
+    stroke(ctx, [[left,Y(y)],[right,Y(y)]], y === 0 ? palette.muted : palette.grid);
+    if (y !== 0) label(ctx, String(y), X(0) - 7, Y(y) - 10, palette.muted, "right");
+  }
+  label(ctx, "0", X(0)-7, Y(0)+15, palette.muted, "right");
+  label(ctx, "x", right + 11, Y(0), palette.ink, "left", true);
+  label(ctx, "y", X(0), 11, palette.ink, "center", true);
+
+  if (family) {
+    for (const [otherE, color] of [[0.1,palette.purple],[0.5,palette.teal],[0.9,palette.orange]]) {
+      const points = Array.from({length:181}, (_,i) =>
+        screen(ellipsePoint(i * fullAngle / 180, minorAxis(otherE))));
+      stroke(ctx, points, color, 1.7, [6,5]);
+    }
+  }
+  const points = Array.from({length:361}, (_,i) => screen(ellipsePoint(i * fullAngle / 360, b)));
+  stroke(ctx, points, palette.blue, 3.1);
+  stroke(ctx, points.slice(0,91), palette.orange, 4);
+  const c = a * e;
+  circle(ctx, X(cx), Y(cy), 4, "#fff", palette.ink);
+  label(ctx, "C", X(cx) + 6, Y(cy) - 12, palette.ink, "left", true);
+  for (const [x, text, alignment] of [[cx-c,"F1","right"],[cx+c,"F2","left"]]) {
+    circle(ctx, X(x), Y(cy), 4.3, "#fff", palette.teal);
+    label(ctx, text, X(x) + (alignment === "right" ? -5 : 5), Y(cy) + 12, palette.teal, alignment, true);
+  }
+  if (original) {
+    const dx = 3 * Math.sqrt(3) / 2;
+    const dy = 2 * Math.sqrt(5) / 3;
+    for (const [x,y] of [[cx-dx,0],[cx+dx,0],[0,cy-dy],[0,cy+dy]]) {
+      circle(ctx, X(x), Y(y), 4.5, "#fff", palette.purple);
+    }
+  }
+  element("axisLegend").hidden = !original;
+  element("familyLegend").hidden = !family;
+  element("obstacleLegend").hidden = !obstacle;
+  element("geometry").setAttribute("aria-label", "Эллипс с центром (2, 1) и полуосями 3 и " + format(b));
+}
+
+const lengthCurve = Array.from({length:251}, (_,i) => {
+  const e = i/250;
+  return [e, quarterLength(minorAxis(e), 512)];
+});
+
+function drawLength(e, chosenLength) {
+  const ctx = frame("length");
+  const X = e => 62 + e * 532;
+  const Y = length => 350 - (length - 2.95) / 1.9 * 305;
+  ctx.fillStyle = "#edf3f9";
+  ctx.fillRect(X(limitE), Y(4.85), X(1)-X(limitE), Y(2.95)-Y(4.85));
+  for (let i = 0; i <= 5; i++) {
+    const tick = i / 5;
+    stroke(ctx, [[X(tick),Y(4.85)],[X(tick),Y(2.95)]], palette.grid);
+    label(ctx, format(tick, 1), X(tick), 368, palette.muted, "center");
+  }
+  for (const tick of [3,3.4,3.8,4.2,4.6]) {
+    stroke(ctx, [[X(0),Y(tick)],[X(1),Y(tick)]], palette.grid);
+    label(ctx, format(tick, 1), X(0)-9, Y(tick), palette.muted, "right");
+  }
+  label(ctx, "Длина, ед.", X(0), 22, palette.ink, "left", true);
+  label(ctx, "Эксцентриситет e", X(1), 398, palette.ink, "right", true);
+  stroke(ctx, lengthCurve.map(([x,y]) => [X(x),Y(y)]), palette.blue, 3);
+  circle(ctx, X(1), Y(3), 5, palette.blue);
+  for (const ref of [0.1,0.5,0.9]) {
+    const y = quarterLength(minorAxis(ref), 512);
+    circle(ctx, X(ref), Y(y), 4.5, "#fff", palette.purple);
+    label(ctx, format(ref,1), X(ref)+7, Y(y)-16, palette.purple);
+  }
+  stroke(ctx, [[X(e), Y(2.95)], [X(e), Y(chosenLength)]], palette.orange, 1.6, [5,4]);
+  circle(ctx, X(e), Y(chosenLength), 7, "#fff", palette.orange);
+  element("length").setAttribute("aria-label", "Убывающий график длины четверти от e. Выбранная длина " + format(chosenLength));
+}
+
+function redraw() {
+  const b = minorAxis(selectedE);
+  const length = quarterLength(b);
+  const safe = b + 1e-12 >= requiredClearance;
+  element("eValue").textContent = format(selectedE);
+  element("minor").textContent = format(b);
+  element("quarter").textContent = format(length);
+  element("perimeter").textContent = format(4 * length);
+  element("turn").textContent = format(b*b/a);
+  element("status").textContent = safe ? "Отступ выдержан" : "Отступ мал";
+  element("status").className = safe ? "ok" : "problem";
+  drawGeometry(b, selectedE);
+  drawLength(selectedE, length);
+}
+
+slider.addEventListener("input", () => {
+  selectedE = Number(slider.value);
+  for (const button of buttons) button.setAttribute("aria-pressed", "false");
+  redraw();
+});
+for (const button of buttons) {
+  button.setAttribute("aria-pressed", String(button.dataset.e === "original"));
+  button.addEventListener("click", () => {
+    const value = button.dataset.e;
+    selectedE = value === "original" ? originalE : value === "limit" ? limitE : Number(value);
+    slider.value = selectedE.toFixed(3);
+    for (const preset of buttons) preset.setAttribute("aria-pressed", String(preset === button));
+    redraw();
+  });
+}
+element("family").addEventListener("change", redraw);
+element("obstacle").addEventListener("change", redraw);
+redraw();
+</script>
+</body>
+</html>
